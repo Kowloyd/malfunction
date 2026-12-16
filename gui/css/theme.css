@@ -1,0 +1,76 @@
+/* =====================================================================
+   MALFUNCTION — THEME TOKENS
+   Paleta preuzeta sa fotografije (TESLA BM 344 RC generator + HAMEG HM504)
+   Sve boje, dimenzije i fontovi su ovdje — mijenjaj samo ovaj fajl za re-skin.
+   ===================================================================== */
+:root {
+  /* --- 7U rack geometrija ---------------------------------------------
+     19" panel = 482.6 mm, 7U = 7 × 44.45 = 311.15 mm  → odnos 1.551 : 1
+     Bazna rezolucija (zoom 100 %) = 1396 × 900 px                       */
+  --rack-w: 1396px;
+  --rack-h: 900px;
+  --ear-w: 46px;            /* rack uši (0.625" svaka strana)           */
+  --header-h: 96px;
+  --footer-h: 56px;
+
+  /* --- TESLA kućište: plavo-petrolej "hammertone" ------------------ */
+  --hammer-0: #1f323c;
+  --hammer-1: #2c4552;
+  --hammer-2: #3d5e6d;
+  --hammer-hi: #7a98a4;
+
+  /* --- Brušeni aluminijum (prednja ploča TESLA) -------------------- */
+  --alu-0: #e2e6e6;
+  --alu-1: #cbd0d1;
+  --alu-2: #b2b8ba;
+  --alu-3: #8f9699;
+  --alu-4: #5e6568;
+
+  /* --- Bjelokosna skala (frekventni brojčanik, VU instrument) ------ */
+  --ivory-0: #f1ecdf;
+  --ivory-1: #e3dcc8;
+  --ivory-2: #c9c0a7;
+  --ink: #1d1f21;
+  --ink-red: #b3261e;
+
+  /* --- Bakelit dugmad ---------------------------------------------- */
+  --bakelite-0: #0e0f11;
+  --bakelite-1: #1a1c1f;
+  --bakelite-2: #32353a;
+
+  /* --- HAMEG CRT: petrolej staklo + zeleni fosfor ------------------ */
+  --crt-0: #062320;
+  --crt-1: #0d3b36;
+  --crt-2: #1a5a52;
+  --crt-grid: rgba(120, 210, 185, .22);
+  --phosphor: #8ff7c9;
+  --phosphor-mid: #4fd3a0;
+  --phosphor-dim: #2a8f72;
+
+  /* --- HAMEG prednja ploča: topla siva/bež ------------------------- */
+  --hameg-0: #e4e0d6;
+  --hameg-1: #cfcabe;
+  --hameg-2: #a9a397;
+  --btn-dark: #45474a;
+
+  /* --- Signalne lampice i banane ----------------------------------- */
+  --pilot: #ff2b17;          /* crvena kontrolna lampica TESLA         */
+  --led-green: #9be04a;      /* zelena LED HAMEG                      */
+  --led-amber: #ffb12a;
+  --jack-red: #b5121b;
+  --jack-green: #1d8a4e;
+  --jack-black: #17181a;
+  --leather: #5b3a24;
+
+  /* --- Gravura ------------------------------------------------------ */
+  --engrave: #262b2f;
+  --engrave-hi: rgba(255,255,255,.55);
+
+  /* --- Tipografija (bez eksternih fontova → radi offline svuda) ---- */
+  --font-label: "DIN Alternate", "DIN 1451", "Bahnschrift", "Eurostile", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --font-stencil: "Bahnschrift SemiBold Condensed", "DIN Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-mono: "SF Mono", "Menlo", "Consolas", "DejaVu Sans Mono", monospace;
+
+  --radius-s: 3px;
+  --radius-m: 6px;
+}

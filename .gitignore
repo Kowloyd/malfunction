@@ -1,0 +1,5 @@
+dist/
+*.wav
+*.mp3
+malf_demo
+.DS_Store
