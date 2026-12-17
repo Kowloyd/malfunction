@@ -1,6 +1,6 @@
 # Faza 1 — Osnova projekta
 
-**Grana:** `phase-1-foundation` · **Status:** završena osim macOS verifikacije (vidi tabelu "Verifikacija")
+**Grana:** `phase-1-foundation` · **Status:** završena · macOS ARM64 CI čeka slobodan GitHub runner (vidi "Verifikacija")
 
 ## Šta je urađeno
 
@@ -73,12 +73,14 @@ Izmjereni aliasing (odnos alias/signal, niže je bolje):
 | Protokol GUI ↔ plugin (simulirani `window.__JUCE__`, Chromium) | cloud | ✅ |
 | **Linux x64**: VST3 + Standalone build + testovi | GitHub CI | ✅ |
 | **Windows x64**: VST3 + Standalone build (MSVC 2022, WebView2) + testovi | GitHub CI | ✅ |
-| **macOS ARM64**: AU + VST3 + Standalone + `auval` | GitHub CI | ⏳ GitHub nije dodijelio macOS ARM64 runner ("capacity constraints") |
+| **macOS Intel x64**: AU + VST3 + Standalone + testovi + **`auval -strict` → AU VALIDATION SUCCEEDED** | GitHub CI | ✅ |
+| **macOS ARM64**: isto, nativno za M1 | GitHub CI | ⏳ GitHub nije dodijelio ARM64 runner ("capacity constraints"); job ostaje u CI-ju |
 | Plugin u DAW-u (Logic, Reaper), slušanje, MIDI kontroler | tvoj Mac | ❌ **nije provjereno** |
 
 ## Poznata ograničenja
 
-1. **macOS build još nije verifikovan.** Kod je isti, ali dok CI ili tvoj Mac ne potvrde, ne tvrdim da AU radi.
+1. **macOS ARM64 (M1) build još nije verifikovan.** Intel macOS build sa istim kodom prolazi `auval -strict`, ali nativni ARM64 build potvrđuje tek CI (kad GitHub dodijeli runner) ili tvoj Mac.
+   AU nije potpisan (`code object is not signed`), što je u redu za lokalni razvoj, a za distribuciju treba Developer ID.
 2. Aliasing saw i square talasa na visokim notama (−27 dB na F7) je prihvatljiv za fazu 1, ali nije cilj. Faza 2 dodaje bolji BLEP i oversampling nelinearnog dijela.
 3. Nema master safety limitera. Dodaje se u fazi 2, uz saturaciju i filtere. Glasovi su skalirani sa headroom-om (0.25 po glasu).
 4. Sinusni oscilator koristi `std::sin` po odbirku, a frekvencija se računa po odbirku. Ovo je namjerno jednostavno, a optimizacija dolazi uz profilisanje (faza 12).
