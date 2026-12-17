@@ -19,6 +19,8 @@ jobs:
         include:
           - name: macOS ARM64 (AU · VST3 · Standalone)
             os: macos-15
+          - name: macOS Intel x64 (AU · VST3 · Standalone)
+            os: macos-15-intel
           - name: Windows x64 (VST3 · Standalone)
             os: windows-2022
           - name: Linux x64 (VST3 · Standalone)
