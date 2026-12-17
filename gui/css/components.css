@@ -388,3 +388,8 @@ body {
 .macro .name { white-space: nowrap; font-size: 9px !important; letter-spacing: 1.2px !important; }
 .module > .head .push .key { min-width: 24px; padding: 0 4px; font-size: 7.5px; letter-spacing: .9px; }
 .module > .head .seg { gap: 3px; }
+
+/* ---------- unutar plugina (WebView) ------------------------------- */
+body.hosted { overflow: hidden; background: #0c0d0e; }
+body.hosted #stage.centered { margin-top: 0; }
+body.hosted #rack { filter: none; }

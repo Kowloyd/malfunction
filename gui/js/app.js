@@ -68,7 +68,8 @@
     MF.store.set('page', i);
   };
 
-  App.zoom = function (z) {
+  /* fromHost = true: veličinu je već postavio host (plugin prozor) → ne šalji resize nazad */
+  App.zoom = function (z, fromHost) {
     z = Math.round(Math.min(ZMAX, Math.max(ZMIN, z)) * 100) / 100;
     App.z = z;
     App.rack.style.transform = `scale(${z})`;
@@ -77,10 +78,10 @@
     const { zr, zrange, zbtns } = App._z;
     zr.textContent = Math.round(z * 100) + '%'; zrange.value = z * 100;
     zbtns.forEach(b => b.classList.toggle('on', parseInt(b.textContent) === Math.round(z * 100)));
-    MF.store.set('zoom', z);
-    Bridge.send({ type: 'resize', zoom: z, width: Math.round(BASE_W * z), height: Math.round(BASE_H * z) });
+    if (!App.hosted) MF.store.set('zoom', z);
+    if (!fromHost) Bridge.send({ type: 'resize', zoom: z, width: Math.round(BASE_W * z), height: Math.round(BASE_H * z) });
   };
-  App.fit = () => App.zoom(Math.floor(Math.min(innerWidth / BASE_W, innerHeight / BASE_H) * 20) / 20);
+  App.fit = () => App.hosted ? null : App.zoom(Math.floor(Math.min(innerWidth / BASE_W, innerHeight / BASE_H) * 20) / 20);
 
   App.exportState = function () {
     const blob = new Blob([JSON.stringify({ params: P.snapshot(), seq: MF.Seq.data }, null, 1)], { type: 'application/json' });
@@ -91,6 +92,7 @@
   let last = 0, stepClock = 0, step = -1;
   Bridge.on('meter', m => { if (MF.vu) { MF.vu[0].set(m.l); MF.vu[1].set(m.r); } if (MF.fbMeter && m.fb != null) MF.fbMeter.set(m.fb); });
   Bridge.on('transport', m => { step = m.step; MF.seqPlayhead && MF.seqPlayhead(step); });
+  Bridge.on('zoom', m => App.zoom(m.zoom, true));
   Bridge.on('cpu', m => { App._z.cpuLcd.textContent = 'CPU ' + String(Math.round(m.cpu)).padStart(2, '0') + '%'; App._z.voiceLcd.textContent = `VOICES ${String(m.voices).padStart(2, '0')}/32`;
     MF.cpuMeters && (MF.cpuMeters[0].set(m.cpu / 100), MF.cpuMeters[1].set((m.ram || 0) / 600)); });
 
@@ -125,7 +127,10 @@
     App.build();
     MF.Seq.generate();
     App.show(MF.store.get('page', 0));
-    App.zoom(MF.store.get('zoom', 1));
+    App.hosted = Bridge.mode !== 'PREVIEW';
+    document.body.classList.toggle('hosted', App.hosted);
+    if (App.hosted) App.zoom(Math.min(ZMAX, Math.max(ZMIN, innerWidth / BASE_W)), true);   // tačna vrijednost stiže od hosta
+    else App.zoom(MF.store.get('zoom', 1));
     if (MF.sysLcd) MF.sysLcd.innerHTML = `LINK · ${Bridge.mode}<br>PARAMS · ${P.list().length}<br>UI BASE · ${BASE_W}×${BASE_H} (7U)<br>ZOOM · ${ZMIN * 100}–${ZMAX * 100}%`;
     addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;

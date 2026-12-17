@@ -4,10 +4,25 @@ Hybrid nonlinear experimental synthesizer.
 
 | Folder | Sadržaj |
 |---|---|
+| [`source/dsp/`](source/dsp/) | `mf_dsp`: platformski nezavisna DSP biblioteka (C++20, bez JUCE-a) |
+| [`source/app/`](source/app/) | tabela parametara (generisana iz GUI-ja), APVTS i stanje |
+| [`source/plugin/`](source/plugin/) | JUCE plugin: VST3 · AU · Standalone, WebView editor |
+| [`tests/`](tests/) | Catch2 testovi |
+| [`docs/`](docs/) | [ARCHITECTURE](docs/ARCHITECTURE.md) · [BUILD](docs/BUILD.md) · [DEPENDENCIES](docs/DEPENDENCIES.md) · izvještaji faza |
 | [`gui/`](gui/) | Univerzalni GUI: HTML + CSS + JS bez zavisnosti, 7U rack format, zoom 50–150 %. Radi u browseru, JUCE 8 WebView, WKWebView i WebView2. |
 | [`demo-renderer/`](demo-renderer/) | Offline C prototip DSP-a koji renderuje 6 demo preseta u WAV. |
 
-## Brzi start
+## Build
+
+Vidi [docs/BUILD.md](docs/BUILD.md). Ukratko (macOS):
+
+```sh
+git submodule update --init --depth 1
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMF_COPY_PLUGIN=ON
+cmake --build build && ctest --test-dir build
+```
+
+## Brzi start (GUI i demo)
 
 ```sh
 # GUI — otvori u browseru

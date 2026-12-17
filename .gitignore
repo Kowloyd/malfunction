@@ -3,3 +3,8 @@ dist/
 *.mp3
 malf_demo
 .DS_Store
+build*/
+cmake-build-*/
+.vscode/
+.idea/
+__pycache__/

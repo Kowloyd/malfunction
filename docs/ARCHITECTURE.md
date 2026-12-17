@@ -99,7 +99,7 @@ Komunikacija:
 ### 1.5 Parametri
 
 - `ParamIds` je jedan izvor istine. ID-jevi su **identični** onima u GUI-ju (`e1.flt.cut`, `mfx.comp.thr`, …). GUI pri startu šalje listu (`{type:'ready', params}`), pa CI test upoređuje oba skupa.
-- **Automatizovani parametri** (APVTS): sve kontinualne kontrole i prekidači koje ima smisla automatizovati. Procjena: **~420–480**.
+- **Automatizovani parametri** (APVTS): sve kontinualne kontrole i prekidači koje ima smisla automatizovati. Generator trenutno daje **506** (od 670 ukupno).
 - **Neautomatizovano stanje** (ValueTree): podaci sekvencera (8 traka × 64 koraka × 7 polja), izbori ruta u mod matrici, macro mape, MIDI Learn mape, seed-ovi.
   Razlog: hiljade parametara usporavaju Logic i liste za automatizaciju (vidi rizik R4).
 - Svaki parametar ima smoothing po tipu: frekvencija eksponencijalno, nivo u dB linearno, diskretni bez glađenja, a prekidači kratkim crossfade-om.
@@ -382,7 +382,7 @@ Svaka faza završava kako spec traži: build, testovi, ispravke, dokumentacija (
 | R1 | **WebView u plugin-u**: neki hostovi imaju probleme sa fokusom tastature, skaliranjem ili memorijom; na Linux-u treba WebKitGTK | GUI | JUCE 8 ima zvaničnu podršku. Rano testiranje u Logic-u u fazi 1 (prazan GUI); rezervni nativni editor (1.6) |
 | R2 | **Aliasing** nelinearnih dijelova | kvalitet | BLEP + selektivni OS; automatski spektralni testovi praga aliasinga |
 | R3 | **Feedback eksplozija** | sigurnost sluha i opreme | višeslojna ograničenja (2.4) + test od 60 s pri max podešavanjima + globalni limiter |
-| R4 | **Previše parametara** usporava Logic i liste za automatizaciju | upotrebljivost | ~450 automatizovanih, ostalo kao stanje (1.5); fiksni skup ID-jeva za FX slotove |
+| R4 | **Previše parametara** usporava Logic i liste za automatizaciju | upotrebljivost | 506 automatizovanih, ostalo kao stanje (1.5); fiksni skup ID-jeva za FX slotove |
 | R5 | **CPU pri 32 glasa + EXTREME granular + STFT** na M1 | stabilnost | profili, adaptivni scheduler, mjerenje od faze 2 nadalje |
 | R6 | **Latencija STFT-a** (do 4096 odbiraka) mijenja se kad se moduli uključuju; hostovi ne vole promjenu latencije u toku rada | sync | latencija se prijavljuje po profilu (fiksna dok je profil isti) + *zero-latency mode* |
 | R7 | **CHESTITKA! i PROSTOR? izvorni kod** nije dostupan u ovom repozitorijumu | faza 9 | treba mi pristup repozitorijumima (ili zip); dok ne stigne, slotovi ostaju označeni kao nedostupni |
@@ -400,7 +400,7 @@ Svaka faza završava kako spec traži: build, testovi, ispravke, dokumentacija (
 2. **7U, 1396 × 900, zoom 50–150 %** umjesto spec-ovih 1200 × 850 i 100–150 %. *Preporuka: DA* (već si tako tražio).
 3. **E2 Granular globalan** (jedan fond zrna), a ne po glasu. *Preporuka: DA.*
 4. **E3 hibrid:** jednostavni moduli po glasu, spektralni i bafer moduli globalni. *Preporuka: DA.*
-5. **~450 automatizovanih parametara**; sekvencer, rute i mape kao neautomatizovano stanje. *Preporuka: DA.*
+5. **~500 automatizovanih parametara** (trenutno 506); sekvencer, rute i mape kao neautomatizovano stanje. *Preporuka: DA.*
 6. **RADIJATOR se ne integriše** (R8). *Preporuka: DA.*
 7. **Interni master FX** (comp, EQ, sat, delay, reverb sa MAIN stranice) su originalni MALFUNCTION moduli, odvojeni od rack-a sa CHESTITKA! i PROSTOR?. *Preporuka: DA.*
 8. **C++20 + JUCE 8.0.9 + Catch2 + GitHub Actions CI.** *Preporuka: DA.*
