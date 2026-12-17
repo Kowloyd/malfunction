@@ -49,6 +49,11 @@ target_compile_definitions(Malfunction PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 
+if(WIN32 AND MF_WEB_GUI)
+    # WebView2 (Edge/Chromium) sa statički linkovanim loader-om; bez ovoga JUCE koristi stari IE backend
+    target_compile_definitions(Malfunction PUBLIC JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
+endif()
+
 target_link_libraries(Malfunction
     PRIVATE
         mf_dsp

@@ -2,6 +2,7 @@
 // Glađenje parametara po odbirku (click-free promjene). Ponašanje ne zavisi od veličine bloka.
 
 #include <cmath>
+#include <functional>
 
 namespace mf::dsp
 {
@@ -19,7 +20,7 @@ public:
 
     void setTarget (float value) noexcept
     {
-        if (value == target) return;
+        if (std::equal_to<float> {} (value, target)) return;   // namjerno tačno poređenje
         target = value;
         remaining = rampSamples;
         step = (target - current) / static_cast<float> (remaining);

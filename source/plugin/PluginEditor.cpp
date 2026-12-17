@@ -179,7 +179,7 @@ void PluginEditor::timerCallback()
     for (size_t i = 0; i < params.size(); ++i)
     {
         const float v = params[i]->convertFrom0to1 (params[i]->getValue());
-        if (v == lastSent[i]) continue;
+        if (juce::exactlyEqual (v, lastSent[i])) continue;
         if (changed == nullptr) changed = new juce::DynamicObject();
         changed->setProperty (params[i]->getParameterID(), v);
         lastSent[i] = v;

@@ -72,14 +72,14 @@ StateParams::StateParams()
     for (size_t i = 0; i < info.size(); ++i)
     {
         values[i].store (info[i]->def);
-        index.emplace (info[i]->id, static_cast<int> (i));
+        indexById.emplace (info[i]->id, static_cast<int> (i));
     }
 }
 
 int StateParams::indexOf (const juce::String& id) const
 {
-    const auto it = index.find (id.toStdString());
-    return it == index.end() ? -1 : it->second;
+    const auto it = indexById.find (id.toStdString());
+    return it == indexById.end() ? -1 : it->second;
 }
 
 void StateParams::set (const juce::String& id, float value)

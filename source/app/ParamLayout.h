@@ -57,6 +57,6 @@ public:
 private:
     std::vector<const ParamInfo*> info;
     std::unique_ptr<std::atomic<float>[]> values;
-    std::unordered_map<std::string, int> index;
+    std::unordered_map<std::string, int> indexById;
 };
 } // namespace mf::app
