@@ -1,6 +1,6 @@
 # Faza 1 — Osnova projekta
 
-**Grana:** `phase-1-foundation` · **Status:** završena · macOS ARM64 CI čeka slobodan GitHub runner (vidi "Verifikacija")
+**Grana:** `phase-1-foundation` · **Status:** ✅ završena (preostaje samo tvoje slušanje u DAW-u, vidi "Verifikacija")
 
 ## Šta je urađeno
 
@@ -73,13 +73,14 @@ Izmjereni aliasing (odnos alias/signal, niže je bolje):
 | Protokol GUI ↔ plugin (simulirani `window.__JUCE__`, Chromium) | cloud | ✅ |
 | **Linux x64**: VST3 + Standalone build + testovi | GitHub CI | ✅ |
 | **Windows x64**: VST3 + Standalone build (MSVC 2022, WebView2) + testovi | GitHub CI | ✅ |
-| **macOS Intel x64**: AU + VST3 + Standalone + testovi + **`auval -strict` → AU VALIDATION SUCCEEDED** | GitHub CI | ✅ |
-| **macOS ARM64**: isto, nativno za M1 | GitHub CI | ⏳ GitHub nije dodijelio ARM64 runner ("capacity constraints"); job ostaje u CI-ju |
+| **macOS Universal (arm64 + x86_64)**: AU + VST3 + Standalone + testovi + **`auval -strict` → AU VALIDATION SUCCEEDED** | GitHub CI | ✅ |
+| Sva tri formata sadrže **arm64** (provjera `lipo -archs`: `x86_64 arm64`) | GitHub CI | ✅ |
+| Izvršavanje na Apple Silicon-u (testovi + `auval` nativno) | GitHub CI, ručni job | ⏳ GitHub 3 puta nije dodijelio ARM64 runner; job je sada ručni (Actions → Run workflow) |
 | Plugin u DAW-u (Logic, Reaper), slušanje, MIDI kontroler | tvoj Mac | ❌ **nije provjereno** |
 
 ## Poznata ograničenja
 
-1. **macOS ARM64 (M1) build još nije verifikovan.** Intel macOS build sa istim kodom prolazi `auval -strict`, ali nativni ARM64 build potvrđuje tek CI (kad GitHub dodijeli runner) ili tvoj Mac.
+1. **ARM64 kod je kompajliran i linkovan, ali nije izvršen na Apple Silicon-u.** Universal build sadrži arm64 i prolazi `auval -strict` (x86_64 dio, na Intel runneru). Pokretanje na M1 potvrđuje ručni CI job ili tvoj Mac.
    AU nije potpisan (`code object is not signed`), što je u redu za lokalni razvoj, a za distribuciju treba Developer ID.
 2. Aliasing saw i square talasa na visokim notama (−27 dB na F7) je prihvatljiv za fazu 1, ali nije cilj. Faza 2 dodaje bolji BLEP i oversampling nelinearnog dijela.
 3. Nema master safety limitera. Dodaje se u fazi 2, uz saturaciju i filtere. Glasovi su skalirani sa headroom-om (0.25 po glasu).
