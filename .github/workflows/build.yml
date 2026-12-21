@@ -13,14 +13,16 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: macOS ARM64 (AU · VST3 · Standalone)
             os: macos-15
-          - name: macOS Intel x64 (AU · VST3 · Standalone)
+          - name: macOS Universal arm64+x64 (AU · VST3 · Standalone)
             os: macos-15-intel
+            universal: true
           - name: Windows x64 (VST3 · Standalone)
             os: windows-2022
           - name: Linux x64 (VST3 · Standalone)
@@ -58,7 +60,8 @@ jobs:
             cmake -S . -B build -G "Visual Studio 17 2022" -A x64 \
               -DMF_WARNINGS_AS_ERRORS=ON -DJUCE_WEBVIEW2_PACKAGE_LOCATION="$WEBVIEW2_DIR"
           elif [ "$RUNNER_OS" == "macOS" ]; then
-            cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMF_WARNINGS_AS_ERRORS=ON -DMF_COPY_PLUGIN=ON
+            cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMF_WARNINGS_AS_ERRORS=ON -DMF_COPY_PLUGIN=ON \
+              -DMF_UNIVERSAL=${{ matrix.universal && 'ON' || 'OFF' }}
           else
             cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMF_WARNINGS_AS_ERRORS=ON
           fi
@@ -68,6 +71,18 @@ jobs:
 
       - name: Unit tests
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Binary architectures
+        if: runner.os == 'macOS'
+        run: |
+          A=build/source/plugin/Malfunction_artefacts/Release
+          for bin in "$A/AU/MALFUNCTION.component/Contents/MacOS/MALFUNCTION" \
+                     "$A/VST3/MALFUNCTION.vst3/Contents/MacOS/MALFUNCTION" \
+                     "$A/Standalone/MALFUNCTION.app/Contents/MacOS/MALFUNCTION"; do
+            archs=$(lipo -archs "$bin"); echo "$(basename $(dirname $(dirname $(dirname "$bin")))): $archs"
+            echo "$archs" | grep -q arm64 || { echo "::error::nedostaje arm64 u $bin"; exit 1; }
+            if [ "${{ matrix.universal }}" == "true" ]; then echo "$archs" | grep -q x86_64 || { echo "::error::nedostaje x86_64"; exit 1; }; fi
+          done
 
       - name: AU validation (auval)
         if: runner.os == 'macOS'
