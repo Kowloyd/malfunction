@@ -1,0 +1,3 @@
+# Originalni CHESTITKA!/PROSTOR? fajlovi moraju ostati bajt-identični (SHA-256 provjera),
+# pa Git na Windowsu ne smije mijenjati kraj reda (LF → CRLF).
+source/fx_shared/** -text
