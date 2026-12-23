@@ -99,6 +99,8 @@ typedef struct {
   float rvMix, rvSize, gain, width;
   /* rhythm */
   float bpm, swing, drumGain;
+  /* v2 */
+  float fenvVel, wow, hiss, rmsDb; int mono, drumsFx;
 } Preset;
 static Preset P;
 
@@ -110,10 +112,13 @@ typedef struct {
 } Voice;
 static Voice V[NV];
 
+static float gWow = 0;   /* tape wow/flutter, -1..1 */
 static void noteOn(int n, float vel) {
+  if (P.mono && V[0].on && V[0].gate) { V[0].note = n; V[0].target = mtof(n); V[0].vel = vel; return; }  /* legato slide */
   int k = -1; float oldest = -1;
+  if (P.mono) k = 0; else
   for (int i = 0; i < NV; i++) if (!V[i].on) { k = i; break; }
-  if (k < 0) for (int i = 0; i < NV; i++) if (V[i].age > oldest) { oldest = V[i].age; k = i; }
+  if (k < 0 && !P.mono) for (int i = 0; i < NV; i++) if (V[i].age > oldest) { oldest = V[i].age; k = i; }
   Voice *v = &V[k]; float prev = v->freq;
   memset(v, 0, sizeof *v);
   v->on = 1; v->gate = 1; v->note = n; v->vel = vel; v->target = mtof(n);
@@ -129,9 +134,9 @@ static void voices(float *L, float *R) {
     Voice *v = &V[i]; if (!v->on) continue;
     v->age += 1.f / SR;
     if (P.glide > 0) v->freq += (v->target - v->freq) * (1.f / (P.glide * SR + 1.f)); else v->freq = v->target;
-    float dr = drift(&v->d1, .6f) * P.driftC + drift(&v->d3, 9.f) * P.instab * 6.f;
+    float dr = drift(&v->d1, .6f) * P.driftC + drift(&v->d3, 9.f) * P.instab * 6.f + gWow * P.wow;
     float f1 = v->freq * powf(2.f, dr / 1200.f);
-    float f2 = v->freq * powf(2.f, (P.detune + P.oct2 * 1200.f + drift(&v->d2, .45f) * P.driftC) / 1200.f);
+    float f2 = v->freq * powf(2.f, (P.detune + P.oct2 * 1200.f + drift(&v->d2, .45f) * P.driftC + gWow * P.wow) / 1200.f);
     float dt1 = f1 / SR, dt2 = f2 / SR;
     float pw = clampf(P.pw + P.pwm * sinf(v->age * 1.3f + i), .05f, .95f);
     float s = osc(P.w1, v->ph1, dt1, pw) + P.mix2 * osc(P.w2, v->ph2, dt2, pw)
@@ -139,7 +144,7 @@ static void voices(float *L, float *R) {
     v->ph1 += dt1; if (v->ph1 >= 1) v->ph1 -= 1; v->ph2 += dt2; if (v->ph2 >= 1) v->ph2 -= 1;
     v->ph3 += dt1 * .5f; if (v->ph3 >= 1) v->ph3 -= 1;
     float a = env(&v->ae, v->gate), fe = env(&v->fe, v->gate);
-    float fc = P.cut * powf(2.f, fe * P.fenv * 6.f + P.aging * drift(&v->d3, .2f));
+    float fc = P.cut * powf(2.f, fe * P.fenv * 6.f * (1.f + P.fenvVel * (v->vel - .7f)) + P.aging * drift(&v->d3, .2f));
     float y = ladder(&v->lf, s * .5f, fc, P.res, P.drive);
     y = tanhf(y * (1.f + P.sat * 4.f)) / (1.f + P.sat);
     y *= a * v->vel;
@@ -239,7 +244,7 @@ static void reverb(float *L, float *R) {
 }
 
 /* ---------------- DRUM SYNTHESIS (bez sampleova) ------------------- */
-enum { KICK, SNARE, HAT, OHAT, CLAP, TOM, METAL, INDUS, GLITCH };
+enum { KICK, SNARE, HAT, OHAT, CLAP, TOM, METAL, INDUS, GLITCH, RISER, BOOM };
 #define ND 40
 typedef struct { int on, type; float t, vel, ph, ph2, p1, pan; Svf f1, f2; float comb[2400]; int cw; } Drum;
 static Drum D[ND];
@@ -276,6 +281,13 @@ static void drums(float *L, float *R) {
         float f = 300.f + (h % 13) * 210.f; d->ph += f / SR; float s = fmodf(d->ph, 1.f) < .5f ? 1.f : -1.f;
         if (h % 5 == 0) s = 0;
         y = roundf(s * 3.f) / 3.f * expf(-t / .09f) * .55f; if (t > .4f) d->on = 0; break; }
+      case RISER: { float u = t / d->p1; if (u >= 1.f) { d->on = 0; break; }
+        svf(&d->f1, brand(), 250.f * powf(2.f, 5.2f * u), 3.5f, &lp, &bp, &hp);
+        d->ph += 90.f * powf(2.f, 4.f * u) / SR;
+        y = (bp * 1.6f + sinf(d->ph * TAU) * .35f) * u * u * u; break; }
+      case BOOM: { float f = 27.f + 70.f * expf(-t / .22f); d->ph += f / SR;
+        float n0 = t < .04f ? brand() * (1.f - t / .04f) : 0; svf(&d->f1, n0, 1200.f, .7f, &lp, &bp, &hp);
+        y = tanhf(sinf(d->ph * TAU) * 2.6f) * expf(-t / 1.9f) + lp * .8f; if (t > 5.f) d->on = 0; break; }
     }
     y *= d->vel; l += y * (1 - d->pan); r += y * (1 + d->pan);
   }
@@ -309,11 +321,12 @@ static Preset base(void) {
   p.w1 = 0; p.w2 = 0; p.detune = 7; p.mix2 = .8f; p.pw = .5f; p.cut = 1800; p.res = .2f; p.fenv = .3f;
   p.A = .01f; p.D = .4f; p.S = .7f; p.R = .5f; p.fA = .005f; p.fD = .5f; p.fS = .2f; p.fR = .5f;
   p.driftC = 4; p.bits = 24; p.srate = SR; p.gSize = .08f; p.gDens = 20; p.gSpread = .6f;
-  p.fbTime = .3f; p.fbColor = 0; p.rvMix = .25f; p.rvSize = .5f; p.gain = 1; p.bpm = 120; p.drumGain = .8f;
+  p.fbTime = .3f; p.fbColor = 0; p.rvMix = .25f; p.rvSize = .5f; p.gain = 1; p.bpm = 120; p.drumGain = .8f; p.rmsDb = -15;
   return p;
 }
 static int preset; static float dur;
-static const char *NAMES[] = { "", "TESLA DRONE", "FERRIC BASS", "GLASS ORBIT", "BROKEN RELAY", "FOUNDRY 7U", "FEEDBACK MACHINE" };
+static const char *NAMES[] = { "", "TESLA DRONE", "FERRIC BASS", "GLASS ORBIT", "BROKEN RELAY", "FOUNDRY 7U", "FEEDBACK MACHINE",
+  "GLACIER", "ACID FOUNDRY", "SHATTERED SIGNAL", "IMPACT", "CRYSTAL KEYS", "BURNING TUBE", "DUSTY TAPE", "RITUAL METAL" };
 
 static void setup(int id) {
   preset = id; P = base();
@@ -376,6 +389,102 @@ static void setup(int id) {
     for (int i = 0; i < 18; i++) note(i * 1.05 + (i % 3) * .17, .18, nn[i % 8], .8f);
     for (int i = 0; i < 6; i++) ev(2 + i * 2.6, 2, METAL, .4f, 220 + i * 37);
     break; }
+  case 7: { /* GLACIER — ambient: spori sinusni akordi → rijedak granularni oblak, ogroman prostor */
+    dur = 26; P.rmsDb = -18; P.w1 = 3; P.w2 = 2; P.detune = 5; P.mix2 = .6f; P.cut = 2200; P.res = .1f; P.fenv = .1f; P.fA = 4; P.fD = 4;
+    P.A = 3.5f; P.D = 4; P.S = .8f; P.R = 6; P.driftC = 6;
+    P.gMix = .9f; P.gSize = .45f; P.gDens = 14; P.gPos = .5f; P.gScat = 1; P.gPitch = 1; P.gRev = .25f; P.gSpread = 1;
+    P.rvMix = .8f; P.rvSize = .97f; P.fbAmt = .3f; P.fbTime = .73f; P.fbMix = .25f; P.fbColor = -.6f;
+    const int ch[3][6] = { { 48, 55, 62, 64, 71, 0 }, { 45, 52, 59, 64, 67, 0 }, { 41, 53, 57, 60, 64, 72 } };
+    for (int c = 0; c < 3; c++) for (int k = 0; k < 6; k++) if (ch[c][k]) note(c * 8.0 + k * .35, 9.0, ch[c][k], .5f);
+    break; }
+  case 8: { /* ACID FOUNDRY — techno 134 BPM: mono acid bas sa slide-ovima i akcentima + kick/hat/clap */
+    dur = 18; P.bpm = 134; P.w1 = 0; P.mix2 = 0; P.sub = .35f; P.cut = 160; P.res = .86f; P.drive = .55f;
+    P.fenv = 1; P.fA = .001f; P.fD = .14f; P.fS = 0; P.fenvVel = 1.6f; P.A = .002f; P.D = .3f; P.S = .7f; P.R = .05f;
+    P.sat = .45f; P.mono = 1; P.glide = .05f; P.driftC = 2; P.rvMix = .1f; P.drumGain = .9f;
+    P.fbAmt = .35f; P.fbTime = 60.f / 134 * .75f; P.fbMix = .12f; P.fbColor = .2f;
+    const int nt[16] = { 33, 33, 45, -1, 36, 33, 43, -1, 33, 40, 33, 45, 31, 33, 36, 38 };
+    const int ac[16] = { 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1 };
+    const int sl[16] = { 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0 };
+    double st = 60.0 / P.bpm / 4; int bars = (int)(dur / (st * 16));
+    for (int b = 0; b < bars; b++) for (int i = 0; i < 16; i++) if (nt[i] > 0)
+      note((b * 16 + i) * st, sl[i] ? st * 1.15 : st * .55, nt[i], ac[i] ? 1.f : .55f);
+    double bar = st * 16;
+    pattern(KICK, "X...X...X...X...", 0, bars, P.bpm, 0, 1, 0);
+    pattern(OHAT, "..x...x...x...x.", bar, bars - 1, P.bpm, 0, .45f, 0);
+    pattern(CLAP, "....X.......X...", bar * 2, bars - 2, P.bpm, 0, .6f, 0);
+    pattern(HAT, "xxxxxxxxxxxxxxxx", bar * 4, bars - 4, P.bpm, 0, .28f, 0);
+    pattern(INDUS, "...........X....", bar * 6, bars - 6, P.bpm, 0, .5f, 70);
+    break; }
+  case 9: { /* SHATTERED SIGNAL — glitch/IDM 92 BPM: isjeckani ritam, bitcrush i S/R se mijenjaju svakih pola takta */
+    dur = 17; P.bpm = 92; P.w1 = 1; P.pw = .25f; P.pwm = .1f; P.w2 = 0; P.mix2 = .4f; P.cut = 2800; P.res = .3f;
+    P.A = .001f; P.D = .12f; P.S = 0; P.R = .08f; P.fenv = .5f; P.fD = .08f; P.cMix = 1; P.glitch = 2.5f; P.drop = .15f;
+    P.drumsFx = 1; P.drumGain = .85f; P.rvMix = .2f; P.fbAmt = .3f; P.fbTime = 60.f / 92 * .25f; P.fbMix = .2f;
+    const int sc[7] = { 62, 65, 67, 69, 72, 74, 77 };
+    double st = 60.0 / P.bpm / 4; int steps = (int)(dur / st) - 4, bars = steps / 16;
+    for (int i = 0; i < steps; i++) if (frand() < .35f) note(i * st, st * (frand() < .2f ? 2 : .6), sc[xr() % 7] + (frand() < .25f ? 12 : 0), .6f + .4f * frand());
+    pattern(KICK, "X..x.....X.r....", 0, bars, P.bpm, 0, .95f, 0);
+    pattern(SNARE, "....X..?...X.X..", 0, bars, P.bpm, 0, .8f, 0);
+    pattern(GLITCH, "?.r.?..r.?.?r..?", 0, bars, P.bpm, 0, .7f, 5);
+    pattern(HAT, "x.xx.x.x?x.xx.rx", 0, bars, P.bpm, 0, .35f, 0);
+    break; }
+  case 10: { /* IMPACT — filmski dizajn zvuka: riser → sub BOOM + akord + feedback vrisak, dva puta */
+    dur = 21; P.rmsDb = -21; P.w1 = 0; P.w2 = 0; P.detune = 14; P.mix2 = .9f; P.sub = .5f; P.cut = 900; P.res = .4f; P.fenv = .8f; P.fD = .8f;
+    P.A = .005f; P.D = 3; P.S = .3f; P.R = 2.5f; P.sat = .6f; P.driftC = 10; P.drumsFx = 1; P.drumGain = 1;
+    P.fbAmt = .8f; P.fbTime = .21f; P.fbMix = .6f; P.fbColor = .3f; P.rvMix = .55f; P.rvSize = .9f;
+    ev(0, 2, RISER, .9f, 6); ev(6, 2, BOOM, 1, 0); ev(6, 2, METAL, .7f, 180);
+    { const int c[4] = { 26, 33, 38, 45 }; for (int k = 0; k < 4; k++) note(6, 3.5, c[k], 1); }
+    ev(9.5, 2, RISER, .8f, 4); ev(13.5, 2, BOOM, 1, 0); ev(13.5, 2, METAL, .7f, 140);
+    { const int c[4] = { 24, 31, 36, 43 }; for (int k = 0; k < 4; k++) note(13.5, 3.5, c[k], 1); }
+    note(17.2, 3.3, 26, .4f);
+    break; }
+  case 11: { /* CRYSTAL KEYS — MUSICAL mod: čist arpeggio A–F#m–D–E, 108 BPM, delay + reverb, bez korupcije */
+    dur = 18; P.bpm = 108; P.w1 = 0; P.w2 = 2; P.detune = 6; P.mix2 = .7f; P.cut = 2600; P.res = .15f;
+    P.A = .002f; P.D = .45f; P.S = .15f; P.R = .35f; P.fenv = .45f; P.fD = .25f; P.driftC = 1.5f; P.sat = .05f;
+    P.rvMix = .35f; P.rvSize = .6f; P.fbAmt = .45f; P.fbTime = 60.f / 108 * .75f; P.fbMix = .3f; P.fbColor = -.2f; P.drumGain = .5f;
+    const int ch[4][4] = { { 57, 61, 64, 69 }, { 54, 57, 61, 66 }, { 50, 54, 57, 62 }, { 52, 56, 59, 64 } };
+    const int ord[8] = { 0, 1, 2, 3, 2, 1, 2, 3 };
+    double st = 60.0 / P.bpm / 4, bar = st * 16; int bars = (int)(dur / bar);
+    for (int b = 0; b < bars; b++) {
+      const int *c = ch[b % 4];
+      for (int i = 0; i < 16; i++) note(b * bar + i * st, st * .9, c[ord[i % 8]] + 12, .55f + .15f * (i % 4 == 0));
+      note(b * bar, bar * .95, c[0] - 24, .7f);
+    }
+    pattern(KICK, "x.......x.......", 0, bars, P.bpm, 0, .45f, 0);
+    pattern(HAT, "..x...x...x...x.", bar * 2, bars - 2, P.bpm, 0, .22f, 0);
+    break; }
+  case 12: { /* BURNING TUBE — harsh noise / power electronics: klaster + fold + feedback na granici */
+    dur = 14; P.w1 = 0; P.w2 = 1; P.detune = 23; P.mix2 = 1; P.noise = .35f; P.cut = 700; P.res = .7f; P.drive = 1; P.sat = 1;
+    P.A = .6f; P.D = 1; P.S = 1; P.R = 1.5f; P.driftC = 25; P.instab = .6f; P.cMix = 1; P.glitch = .6f;
+    P.fbAmt = .93f; P.fbTime = .043f; P.fbMod = .8f; P.fbMix = .8f; P.fbColor = .5f; P.rvMix = .15f; P.drumsFx = 1; P.drumGain = .9f;
+    const int c[4] = { 28, 29, 35, 40 }; for (int k = 0; k < 4; k++) note(k * .2, 13.4, c[k], .9f);
+    for (double t = .8; t < 13; t += .9 + frand() * .9) ev(t, 2, INDUS, .8f, 55 + frand() * 35);
+    break; }
+  case 13: { /* DUSTY TAPE — lo-fi 78 BPM: jazz akordi, wow/flutter, šum trake, dropouti, mekan swing ritam */
+    dur = 19; P.bpm = 78; P.w1 = 2; P.w2 = 3; P.detune = 3; P.mix2 = .9f; P.sub = .2f; P.cut = 1600; P.res = .1f;
+    P.A = .004f; P.D = 1.4f; P.S = .25f; P.R = .6f; P.fenv = .25f; P.fD = .4f; P.wow = 14; P.hiss = .006f; P.driftC = 3;
+    P.cMix = .6f; P.bits = 12; P.srate = 22050; P.drop = .06f; P.rvMix = .3f; P.rvSize = .5f; P.drumGain = .55f; P.swing = .14f; P.drumsFx = 1;
+    const int ch[4][5] = { { 50, 53, 57, 60, 64 }, { 43, 53, 57, 59, 64 }, { 48, 52, 55, 59, 62 }, { 45, 55, 58, 61, 64 } };
+    double bar = 60.0 / P.bpm * 4; int bars = (int)(dur / bar);
+    for (int b = 0; b < bars; b++) for (int k = 0; k < 5; k++) note(b * bar + k * .022 + frand() * .01, bar * .9, ch[b % 4][k], .45f + .2f * frand());
+    pattern(KICK, "X.....x...X.....", 0, bars, P.bpm, P.swing, .7f, 0);
+    pattern(SNARE, "....x.......x...", 0, bars, P.bpm, P.swing, .45f, 0);
+    pattern(HAT, "x.x.x.x.x.x.x.x?", 0, bars, P.bpm, P.swing, .25f, 0);
+    break; }
+  case 14: { /* RITUAL METAL — polimetrijske metalne perkusije (7 · 5 · 9 · 11 koraka) nad dubokim dronom */
+    dur = 18; P.bpm = 100; P.w1 = 3; P.w2 = 2; P.mix2 = .5f; P.cut = 900; P.A = 2; P.S = 1; P.R = 2; P.driftC = 4;
+    P.drumsFx = 1; P.drumGain = .85f; P.fbAmt = .55f; P.fbTime = 60.f / 100 / 3; P.fbMix = .25f; P.rvMix = .45f; P.rvSize = .8f;
+    note(0, 17.5, 33, .45f); note(0, 17.5, 40, .35f);
+    double st = 60.0 / P.bpm / 4;
+#define REP(pat) ((int)(dur / (st * strlen(pat))))
+    pattern(KICK, "X.......X.......", 0, REP("X.......X......."), P.bpm, 0, .8f, 0);
+    pattern(TOM, "x..x.x.", 0, REP("x..x.x."), P.bpm, 0, .7f, 90);
+    pattern(TOM, "x.x..", st * 2, REP("x.x.."), P.bpm, 0, .55f, 140);
+    pattern(METAL, "x...x..", 0, REP("x...x.."), P.bpm, 0, .45f, 320);
+    pattern(METAL, "..x..", 0, REP("..x.."), P.bpm, 0, .35f, 470);
+    pattern(METAL, "x......x.", st * 4, REP("x......x."), P.bpm, 0, .4f, 233);
+    pattern(INDUS, "x....x.....", 0, REP("x....x....."), P.bpm, 0, .5f, 60);
+#undef REP
+    break; }
   }
   qsort(E, ne, sizeof(Ev), evcmp);
 }
@@ -401,6 +510,14 @@ static void automate(float t) {
     P.fbAmt = .25f + k * .55f; P.cut = 2200 - k * 1200; break; }
   case 5: P.fbMix = t > 8 ? .25f : .08f; break;
   case 6: P.fbColor = .4f * sinf(t * .35f); P.fbTime = .118f + .06f * sinf(t * .11f); P.fbAmt = .9f + .06f * clampf((t - 8) / 4, 0, 1) - .3f * clampf((t - 16) / 3, 0, 1); break;
+  case 7: P.gFreeze = (t > 11.f && t < 17.f) ? 1 : 0; P.gPos = .5f + .3f * sinf(t * .21f); break;
+  case 8: P.cut = 150.f + 1500.f * powf(.5f - .5f * cosf(t * TAU / 14.f), 1.5f); P.res = .82f + .08f * sinf(t * .9f); break;
+  case 9: { int hb = (int)(t / (60.f / 92 * 2)); uint32_t h = hb * 2654435761u;
+    static const float B[4] = { 24, 8, 5, 12 }, S[4] = { 48000, 8000, 4000, 16000 };
+    P.bits = B[h % 4]; P.srate = S[(h >> 8) % 4]; break; }
+  case 10: P.cut = t < 6 ? 400 + 2000 * t / 6 : t < 9.5f ? 900 : 400 + 2000 * clampf((t - 9.5f) / 4, 0, 1); break;
+  case 12: P.cut = 500 + 2500 * (.5f - .5f * cosf(t * .7f)); P.fold = clampf(t / 7, 0, 1) * 1.2f * (t > 10 ? clampf((14 - t) / 4, .3f, 1) : 1);
+    P.drop = (t > 6 && t < 9) ? .25f : .05f; break;
   }
 }
 
@@ -413,19 +530,21 @@ static void wavWrite(const char *fn, float *buf, int n) {
   fwrite(&ba, 2, 1, f); fwrite(&bps, 2, 1, f); fwrite("data", 1, 4, f); fwrite(&data, 4, 1, f); fwrite(buf, 4, n * 2, f); fclose(f);
 }
 int main(int argc, char **argv) {
-  if (argc < 3) { fprintf(stderr, "use: %s <preset 1-6> out.wav\n", argv[0]); return 1; }
-  int id = atoi(argv[1]); rs = 0x1234567u * id + 77; setup(id);
+  if (argc < 3) { fprintf(stderr, "use: %s <preset 1-14> out.wav\n", argv[0]); return 1; }
+  int id = atoi(argv[1]); if (id < 1 || id > 14) { fprintf(stderr, "preset 1-14\n"); return 1; } rs = 0x1234567u * id + 77; setup(id);
   int n = (int)(dur * SR) + (int)(SR * 1.5f); float *out = calloc(n * 2, sizeof(float));
   Dc dc[2] = { 0 }; const char *lastState = "";
   for (int i = 0; i < n; i++) {
     double t = i / SR;
+    gWow = .8f * sinf((float)(TAU * .5 * t)) + .3f * sinf((float)(TAU * 5.7 * t));
     if ((i & 31) == 0) { automate((float)t); if (preset == 4 && strcmp(lastState, stateName)) { fprintf(stderr, "  %5.1fs  STATE → %s\n", t, stateName); lastState = stateName; } }
     while (ei < ne && E[ei].t <= t) { Ev *e = &E[ei++]; if (e->kind == 0) noteOn(e->a, e->b); else if (e->kind == 1) noteOff(e->a); else drumHit(e->a, e->b, e->c); }
     float l, r, gl = 0, gr = 0, dl, dr;
     voices(&l, &r);
     if (P.gMix > 0) { granular((l + r) * .5f, &gl, &gr); l = l * (1 - P.gMix) + gl * P.gMix * 1.6f; r = r * (1 - P.gMix) + gr * P.gMix * 1.6f; }
     drums(&dl, &dr);
-    if (preset == 5 || preset == 6) { l += dl; r += dr; dl = dr = 0; }   /* bubnjevi kroz FX */
+    if (preset == 5 || preset == 6 || P.drumsFx) { l += dl; r += dr; dl = dr = 0; }   /* bubnjevi kroz FX */
+    if (P.hiss > 0) { l += brand() * P.hiss; r += brand() * P.hiss; }
     if (P.cMix > 0) corrupt(&l, &r);
     feedback(&l, &r);
     l += dl; r += dr;
@@ -436,7 +555,7 @@ int main(int argc, char **argv) {
   }
   /* master: RMS-normalizacija (≈ -15 dBFS RMS) + lookahead peak limiter, ceiling -1 dBFS */
   double ss = 0; for (int i = 0; i < n * 2; i++) ss += (double)out[i] * out[i];
-  float rms = sqrtf((float)(ss / (n * 2))) + 1e-9f, g = powf(10.f, -15.f / 20.f) / rms, pk = 0;
+  float rms = sqrtf((float)(ss / (n * 2))) + 1e-9f, g = powf(10.f, P.rmsDb / 20.f) / rms, pk = 0;
   for (int i = 0; i < n * 2; i++) out[i] *= g;
   const int LA = (int)(SR * .005f); const float ceil_ = .891f, rel = expf(-1.f / (SR * .12f)); float gr = 1.f;
   float *pkb = malloc(sizeof(float) * n);
