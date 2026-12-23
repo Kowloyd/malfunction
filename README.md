@@ -2,7 +2,7 @@
 
 Hybrid nonlinear experimental synthesizer.
 
-**Status (grana `final-v1`):** kompletan DSP (E1–E4, modulacija, State Engine, sekvencer, bubnjevi, FX rack sa CHESTITKA!/PROSTOR?, master FX, 1000 fabričkih preseta) i plugin integracija. DSP je testiran lokalno; plugin još nije build-ovan. Detalji: [docs/FINAL.md](docs/FINAL.md).
+**Status (grana `final-v1`):** kompletan DSP (E1–E4, modulacija, State Engine, sekvencer, bubnjevi, FX rack sa CHESTITKA!/PROSTOR?, master FX, 1000 fabričkih preseta) i plugin integracija. DSP je testiran (GCC, Clang, MSVC); Windows VST3/Standalone se build-uje na CI-ju. Detalji: [docs/FINAL.md](docs/FINAL.md).
 
 | Folder | Sadržaj |
 |---|---|

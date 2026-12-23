@@ -2,7 +2,7 @@
 
 Grana: `final-v1`. `main` nije diran.
 Sav kod je u repozitorijumu. Lokalno (Linux, GCC 13 i Clang) su kompajlirani i testirani **samo DSP biblioteka, testovi i bench**.
-JUCE plugin (VST3/AU/Standalone) **nije build-ovan** po dogovoru (bez CI-ja i bez builda). Plugin izvori su samo provjereni na sintaksu protiv JUCE 8.0.9 headera.
+**Windows x64 (VST3 + Standalone) je build-ovan na GitHub Actions** (MSVC 2022, `/W4 /WX`, bez upozorenja) i svi testovi su prošli: run 51401290456, artefakt `MALFUNCTION-Windows`. macOS i Linux plugin build se pokreću ručno (Actions → build → Run workflow).
 
 ## 1. Šta je urađeno
 
@@ -72,7 +72,7 @@ Ovo je orijentacija iz virtuelne mašine, ne mjerenje u DAW-u.
 
 ## 3. Šta NIJE provjereno (iskreno)
 
-- **Plugin nije kompajliran ni pokrenut** ni u jednom hostu, i nije prošao `auval`/pluginval sa ovim kodom. Prvi pravi build može otkriti greške u linkovanju ili ponašanju koje provjera sintakse ne hvata.
+- Plugin je kompajliran samo za Windows; **nije pokrenut ni u jednom hostu** i nije prošao pluginval. macOS (AU, `auval`) sa v1 kodom još nije build-ovan.
 - Web GUI ↔ C++ protokol (preset lista, sekvencer, learn, scope) nije testiran u pravom WebView-u. Testiran je samo GUI u browseru.
 - **Fabrički preseti su generisani receptima, ne preslušani.** Testovi garantuju da nisu tišina, da nema NaN i da ne klipuju. Muzički kvalitet traži slušanje i doradu (spec R9).
 - MIDI learn, A/B, import/export i file chooser rade samo kroz JUCE; nisu pokretani.
