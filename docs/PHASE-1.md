@@ -1,3 +1,5 @@
+> **Napomena:** `SynthCore` iz faze 1 je u v1 zamijenjen sa `MalfunctionEngine` (vidi [FINAL.md](FINAL.md)). Ovaj izvještaj je istorijski.
+
 # Faza 1 — Osnova projekta
 
 **Grana:** `phase-1-foundation` · **Status:** ✅ završena (preostaje samo tvoje slušanje u DAW-u, vidi "Verifikacija")

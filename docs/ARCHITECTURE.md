@@ -407,3 +407,8 @@ Svaka faza završava kako spec traži: build, testovi, ispravke, dokumentacija (
 9. **Rad kroz PR-ove** na `Kowloyd/malfunction`: svaka faza zaseban branch i PR koji ti pregledaš i spojiš. *Preporuka: DA.*
 
 Kad potvrdiš (ili izmijeniš) ove tačke, počinje **faza 1**.
+
+
+## Dodatak: implementacija v1
+
+Stvarna implementacija (grana `final-v1`) prati ovaj dokument uz odstupanja nabrojana u [FINAL.md §4](FINAL.md#4-odstupanja-od-architecturemd-svjesne-odluke). Najvažnija: E3 je globalan sloj, a umjesto `app/SynthCore` vrh DSP-a je `source/dsp/MalfunctionEngine` (bez JUCE-a). Preseti su u `app/PresetManager` + `dsp/presets/FactoryBank`.

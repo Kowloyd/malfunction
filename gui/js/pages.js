@@ -43,7 +43,7 @@
       const f = filtered(), cur = P.get('preset.index'), ci = f.findIndex(p => p.i === cur);
       if (ci >= 0 && (ci < offset || ci >= offset + ROWS)) offset = Math.max(0, ci - 3);
       offset = Math.max(0, Math.min(offset, f.length - ROWS));
-      list.replaceChildren(...f.slice(offset, offset + ROWS).map(p => el('div', 'it' + (p.i === cur ? ' on' : ''), { onclick: () => P.set('preset.index', p.i), ondblclick: () => { p.fav = !p.fav; renderList(); } },
+      list.replaceChildren(...f.slice(offset, offset + ROWS).map(p => el('div', 'it' + (p.i === cur ? ' on' : ''), { onclick: () => P.set('preset.index', p.i), ondblclick: () => { p.fav = !p.fav; Bridge.send({ type: 'action', name: 'fav', preset: p.i, fav: p.fav }); renderList(); }, oncontextmenu: e => { e.preventDefault(); MF.presetMenu(e, p, renderList); } },
         [el('span', 'c', { text: String(p.no).padStart(4, '0') }), el('span', null, { text: p.name }), el('span', 'f', { text: p.fav ? '★' : '' })])));
       const p = pb.items[cur]; info.textContent = p ? `${pb.cats[p.cat] || 'USER'} · ${f.length} PRESETS` : '';
     }
@@ -164,6 +164,7 @@
     P.on('mode.malfunction', v => modeLcd.textContent = v ? 'MALFUNCTION' : 'MUSICAL'); modeLcd.textContent = 'MUSICAL';
     const short = ['NORMAL', 'UNSTBL', 'DEGRAD', 'COLLAPSE', 'RECOVER'];
     const stateRow = row(STATES.map((s, i) => { const b = C.Push(null, short[i], { color: i === 3 ? 'red' : i === 4 ? '' : 'amber', w: 46, onClick: () => P.set('state.current', i) });
+      Bridge.on('engine', m => b.classList.toggle('live', m.state === i));
       P.on('state.current', v => b.classList.toggle('on', v === i)); b.classList.toggle('on', P.get('state.current') === i); return b; }), { style: { justifyContent: 'space-between', gap: '4px' } });
     const stateMod = Mod('MODE · STATE ENGINE', '06', [
       row([C.Toggle('mode.malfunction', 'MALF', 'MUSIC'), col([modeLcd, el('div', 'lbl small', { text: 'DVA KARAKTERA' })], { style: { gap: '4px' } }), el('div', 'grow'),

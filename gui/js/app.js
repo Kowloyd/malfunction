@@ -90,7 +90,9 @@
 
   /* ---------------- animacija + preview simulacija ----------------- */
   let last = 0, stepClock = 0, step = -1;
-  Bridge.on('meter', m => { if (MF.vu) { MF.vu[0].set(m.l); MF.vu[1].set(m.r); } if (MF.fbMeter && m.fb != null) MF.fbMeter.set(m.fb); });
+  Bridge.on('meter', m => { if (MF.vu) { MF.vu[0].set(m.l); MF.vu[1].set(m.r); } if (MF.fbMeter && m.fb != null) MF.fbMeter.set(m.fb); if (MF.grBar && m.gr != null) MF.grBar.set(m.gr); });
+  Bridge.on('toast', m => MF.toast(m.text));
+  Bridge.on('learned', m => MF.toast(`CC ${m.cc} → ${m.id.toUpperCase()}`));
   Bridge.on('transport', m => { step = m.step; MF.seqPlayhead && MF.seqPlayhead(step); });
   Bridge.on('zoom', m => App.zoom(m.zoom, true));
   Bridge.on('cpu', m => { App._z.cpuLcd.textContent = 'CPU ' + String(Math.round(m.cpu)).padStart(2, '0') + '%'; App._z.voiceLcd.textContent = `VOICES ${String(m.voices).padStart(2, '0')}/32`;
@@ -144,3 +146,44 @@
   };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', App.start) : App.start();
 })();
+
+/* ---------------- toast + preset kontekstni meni ------------------- */
+MF.toast = (() => {
+  let t = null, box = null;
+  return text => {
+    if (!box) { box = MF.el('div', 'mf-toast'); document.body.append(box); }
+    box.textContent = text; box.classList.add('on');
+    clearTimeout(t); t = setTimeout(() => box.classList.remove('on'), 1800);
+  };
+})();
+
+MF.presetMenu = function (e, p, refresh) {
+  const { el, Bridge } = MF;
+  document.querySelectorAll('.mf-menu').forEach(m => m.remove());
+  const act = (name, extra) => () => { Bridge.send(Object.assign({ type: 'action', name, preset: p.i }, extra || {})); close(); };
+  const user = p.bank === 1, empty = user && /EMPTY/.test(p.name);
+  const items = [
+    ['LOAD', act('load'), !empty],
+    ['SAVE OVDJE', act('save'), user],
+    ['SAVE AS NEW', () => { close(); ask('IME PRESETA', p.name, v => Bridge.send({ type: 'action', name: 'saveAs', label: v })); }, true],
+    ['RENAME', () => { close(); ask('NOVO IME', p.name, v => Bridge.send({ type: 'action', name: 'rename', preset: p.i, label: v })); }, user && !empty],
+    ['DUPLICATE', act('duplicate'), !empty],
+    ['DELETE', act('delete'), user && !empty],
+    ['EXPORT…', act('export'), !empty],
+    ['IMPORT…', act('import'), true]
+  ];
+  const menu = el('div', 'mf-menu', { style: { left: e.clientX + 'px', top: e.clientY + 'px' } },
+    items.filter(i => i[2]).map(([t, f]) => el('div', 'mi', { text: t, onclick: f })));
+  function close() { menu.remove(); document.removeEventListener('mousedown', outside, true); }
+  function outside(ev) { if (!menu.contains(ev.target)) close(); }
+  document.body.append(menu);
+  setTimeout(() => document.addEventListener('mousedown', outside, true));
+  function ask(title, def, done) {
+    const inp = el('input', null, { value: def.replace(/ \*$/, ''), maxlength: 40 });
+    const box = el('div', 'mf-modal', null, [el('div', 't', { text: title }), inp,
+      el('div', 'b', null, [el('span', 'mi', { text: 'OK', onclick: () => { box.remove(); inp.value.trim() && done(inp.value.trim().toUpperCase()); } }),
+                            el('span', 'mi', { text: 'CANCEL', onclick: () => box.remove() })])]);
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') box.querySelector('.mi').click(); if (ev.key === 'Escape') box.remove(); });
+    document.body.append(box); inp.focus(); inp.select();
+  }
+};

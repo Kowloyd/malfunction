@@ -65,6 +65,7 @@ ctest --test-dir build --output-on-failure
 ```sh
 cmake -S . -B build-dsp -DMF_BUILD_PLUGIN=OFF
 cmake --build build-dsp && ctest --test-dir build-dsp --output-on-failure
+./build-dsp/mf_bench 10 256     # CPU cijena po scenarijima (10 s audio, blok 256)
 ```
 
 ## CMake opcije
@@ -72,12 +73,13 @@ cmake --build build-dsp && ctest --test-dir build-dsp --output-on-failure
 | Opcija | Default | Značenje |
 |---|---|---|
 | `MF_BUILD_PLUGIN` | ON | JUCE plugin (VST3/AU/Standalone) |
-| `MF_BUILD_TESTS` | ON | Catch2 testovi (`mf_dsp_tests`) + provjera tabele parametara |
+| `MF_BUILD_TESTS` | ON | Catch2 testovi (`mf_dsp_tests`), provjera tabele parametara i SHA-256 ugrađenih FX-ova |
 | `MF_WEB_GUI` | ON | WebView GUI; OFF = generički JUCE editor (bez WebKit/WebView2) |
+| `MF_BUILD_BENCH` | ON | `mf_bench` (bench/bench.cpp) |
 | `MF_COPY_PLUGIN` | OFF | kopiranje plugina u sistemske foldere nakon builda |
 | `MF_UNIVERSAL` | OFF | macOS: arm64 + x86_64 |
 | `MF_WARNINGS_AS_ERRORS` | OFF | upozorenja u MALFUNCTION kodu kao greške (CI: ON) |
-| `MF_SANITIZE` | — | npr. `address;undefined` (Linux/macOS) |
+| `MF_SANITIZE` | — | npr. `address,undefined` (Linux/macOS) |
 
 ## Kad promijeniš GUI kontrole
 

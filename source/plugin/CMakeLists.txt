@@ -38,7 +38,8 @@ endif()
 target_sources(Malfunction PRIVATE
     PluginProcessor.cpp
     PluginEditor.cpp
-    ${PROJECT_SOURCE_DIR}/source/app/ParamLayout.cpp)
+    ${PROJECT_SOURCE_DIR}/source/app/ParamLayout.cpp
+    ${PROJECT_SOURCE_DIR}/source/app/PresetManager.cpp)
 
 target_include_directories(Malfunction PRIVATE ${PROJECT_SOURCE_DIR}/source)
 

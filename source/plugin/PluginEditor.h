@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 
+#include <array>
 #include <set>
 #include <vector>
 
@@ -28,6 +29,11 @@ private:
     void handleMessage (const juce::var& message);
     void send (const juce::var& message);
     void sendFullState();
+    void sendPresetList();
+    void sendPattern (int lane = -1);
+    void sendPresetIndex();
+    void handleAction (const juce::var& m);
+    void handleSeq (const juce::var& m);
     std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url) const;
     static juce::WebBrowserComponent::Options makeOptions (PluginEditor& self);
 
@@ -36,6 +42,9 @@ private:
     std::vector<float> lastSent;                 // poslednja vrijednost poslata u GUI (realne jedinice)
     std::set<juce::String> activeGestures;
     bool uiReady = false;
+    int tick = 0, lastStep = -2, lastState = -1;
+    std::array<float, PluginProcessor::kScope> scope {};
+    std::unique_ptr<juce::FileChooser> chooser;
     juce::WebBrowserComponent browser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)

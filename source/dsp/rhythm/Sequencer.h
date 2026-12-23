@@ -21,7 +21,8 @@ struct Step
 struct Pattern
 {
     static constexpr int kLanes = 8, kSteps = 64;
-    std::array<std::array<Step, kSteps>, kLanes> lanes {};
+    using Lane = std::array<Step, kSteps>;
+    std::array<Lane, kLanes> lanes {};
 };
 
 /** Deterministički generator: isti seed + isti parametri = isti obrazac (spec 7.3). */

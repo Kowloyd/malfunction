@@ -48,7 +48,7 @@
     len: () => [16, 32, 64][P.get('seq.length') || 0],
     abs: s => (P.get('seq.page') || 0) * 16 + s,
     step: (l, s) => data[l][s],
-    changed(l) { this.onChange && this.onChange(); Bridge.send({ type: 'seq', lane: l, steps: l == null ? null : data[l] }); },
+    changed(l) { this.onChange && this.onChange(); Bridge.send(l == null ? { type: 'seq', lanes: data } : { type: 'seq', lane: l, steps: data[l] }); },
     getField(l, s, f) { const st = data[l][s]; return [st.vel, st.prob, st.ratch, st.pitch, st.mod][f]; },
     setField(l, s, f, v) { const st = data[l][s]; st[['vel', 'prob', 'ratch', 'pitch', 'mod'][f]] = f === 2 ? Math.round(v * 3) / 3 : v; this.changed(l); },
     clear(l) { data[l].forEach((s, i) => data[l][i] = blank()); this.changed(l); },

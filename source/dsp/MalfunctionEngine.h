@@ -53,6 +53,9 @@ public:
     /** Renderuje n odbiraka (prepisuje L/R). Događaji sortirani po sampleOffset. realtime=false → HQ offline. */
     void process (float* L, float* R, int n, std::span<const MidiEvent> events, const Transport& tr, bool realtime = true) noexcept;
 
+    /** AUDITION dugme: odmah okida traku bubnja (poziva se sa audio niti, prije process()). */
+    void audition (int lane) noexcept { drums.control (frame); drums.hit (lane, 1.0f, 0.0f); }
+
     const EngineStatus& status() const noexcept { return st; }
     double sampleRate() const noexcept { return sr; }
 

@@ -311,3 +311,30 @@ TEST_CASE ("FX: CHESTITKA! i PROSTOR? adapteri daju konačan izlaz", "[fx]")
         CHECK (peak < 4.0f);
     }
 }
+
+#include "dsp/rhythm/PatternCodec.h"
+
+TEST_CASE ("pattern codec: encode → decode je identitet (na 3 decimale)", "[seq]")
+{
+    Pattern a, b;
+    PatternGenerator::Settings s;
+    s.seed = 99;
+    s.length = 64;
+    PatternGenerator::generate (a, s);
+    REQUIRE (codec::decode (codec::encode (a), b));
+    for (int l = 0; l < Pattern::kLanes; ++l)
+        for (int st = 0; st < Pattern::kSteps; ++st)
+        {
+            const auto& x = a.lanes[size_t (l)][size_t (st)];
+            const auto& y = b.lanes[size_t (l)][size_t (st)];
+            CHECK (x.on == y.on);
+            if (x.on)
+            {
+                CHECK (x.accent == y.accent);
+                CHECK (std::abs (x.vel - y.vel) < 1e-3f);
+                CHECK (std::abs (x.ratchet - y.ratchet) < 1e-3f);
+            }
+        }
+    Pattern c;
+    CHECK_FALSE (codec::decode ("1,0,abc", c));
+}

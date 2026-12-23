@@ -30,6 +30,33 @@ namespace
         return juce::var (o);
     }
 
+    juce::var stepToVar (const dsp::Step& st)
+    {
+        return obj ({ { "on", st.on }, { "vel", st.vel }, { "prob", st.prob }, { "acc", st.accent }, { "ratch", st.ratchet }, { "pitch", st.pitch }, { "mod", st.mod } });
+    }
+
+    dsp::Step varToStep (const juce::var& v)
+    {
+        dsp::Step st;
+        auto f = [&v] (const char* k, float def) { const auto x = v[k]; return x.isVoid() ? def : juce::jlimit (0.0f, 1.0f, static_cast<float> (static_cast<double> (x))); };
+        st.on = static_cast<bool> (v["on"]);
+        st.accent = static_cast<bool> (v["acc"]);
+        st.vel = f ("vel", 0.8f);
+        st.prob = f ("prob", 1.0f);
+        st.ratchet = f ("ratch", 0.0f);
+        st.pitch = f ("pitch", 0.5f);
+        st.mod = f ("mod", 0.0f);
+        return st;
+    }
+
+    bool laneFromVar (const juce::var& arr, dsp::Pattern::Lane& out)
+    {
+        if (! arr.isArray()) return false;
+        for (int i = 0; i < dsp::Pattern::kSteps; ++i)
+            out[static_cast<size_t> (i)] = i < arr.size() ? varToStep (arr[i]) : dsp::Step {};
+        return true;
+    }
+
     /** linearni vrh → pozicija VU igle (GUI skala: 0 = −20 dB, 0.78 = 0 dB, 1 = +3 dB) */
     float peakToMeter (float peak)
     {
@@ -70,10 +97,17 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     setResizeLimits (kBaseWidth / 2, kBaseHeight / 2, kBaseWidth * 3 / 2, kBaseHeight * 3 / 2);
     setSize (juce::jlimit (kBaseWidth / 2, kBaseWidth * 3 / 2, processor.editorWidth),
              juce::jlimit (kBaseHeight / 2, kBaseHeight * 3 / 2, processor.editorHeight));
+    processor.onLearned = [this] (int cc, const juce::String& id) {
+        if (uiReady) send (obj ({ { "type", "learned" }, { "cc", cc }, { "id", id } }));
+    };
     startTimerHz (30);
 }
 
-PluginEditor::~PluginEditor() { stopTimer(); }
+PluginEditor::~PluginEditor()
+{
+    processor.onLearned = nullptr;
+    stopTimer();
+}
 
 void PluginEditor::resized()
 {
@@ -118,20 +152,139 @@ void PluginEditor::sendFullState()
     auto& st = processor.getStateParams();
     for (size_t i = 0; i < st.infos().size(); ++i)
         values->setProperty (st.infos()[i]->id, st.get (static_cast<int> (i)));
+    values->setProperty ("midi.learn", processor.isLearnEnabled() ? 1 : 0);
     send (obj ({ { "type", "state" }, { "values", juce::var (values) } }));
     send (obj ({ { "type", "zoom" }, { "zoom", static_cast<double> (getWidth()) / kBaseWidth } }));
+}
+
+void PluginEditor::sendPresetList()
+{
+    auto& pm = processor.getPresets();
+    juce::Array<juce::var> items;
+    items.ensureStorageAllocated (app::PresetManager::kTotal);
+    for (int i = 0; i < app::PresetManager::kTotal; ++i)
+    {
+        const bool user = app::PresetManager::isUser (i);
+        items.add (obj ({ { "name", pm.nameOf (i) }, { "cat", pm.categoryOf (i) }, { "bank", user ? 1 : 0 },
+                          { "no", user ? i - app::PresetManager::kFactory + 1 : i + 1 },
+                          { "desc", pm.descriptionOf (i) }, { "fav", pm.isFavourite (i) } }));
+    }
+    send (obj ({ { "type", "presetList" }, { "items", juce::var (items) } }));
+    sendPresetIndex();
+}
+
+void PluginEditor::sendPresetIndex()
+{
+    const int idx = processor.getPresetIndex();
+    send (obj ({ { "type", "param" }, { "id", "preset.bank" }, { "value", app::PresetManager::isUser (idx) ? 1 : 0 } }));
+    send (obj ({ { "type", "param" }, { "id", "preset.index" }, { "value", idx } }));
+}
+
+void PluginEditor::sendPattern (int lane)
+{
+    const auto& p = processor.getPattern();
+    for (int l = 0; l < dsp::Pattern::kLanes; ++l)
+    {
+        if (lane >= 0 && l != lane) continue;
+        juce::Array<juce::var> steps;
+        for (const auto& st : p.lanes[static_cast<size_t> (l)]) steps.add (stepToVar (st));
+        send (obj ({ { "type", "seq" }, { "lane", l }, { "steps", juce::var (steps) } }));
+    }
+}
+
+void PluginEditor::handleSeq (const juce::var& m)
+{
+    if (m["lanes"].isArray())   // cijeli pattern (GENERATE, MUTATE …)
+    {
+        auto p = processor.getPattern();
+        for (int l = 0; l < juce::jmin (dsp::Pattern::kLanes, m["lanes"].size()); ++l)
+            laneFromVar (m["lanes"][l], p.lanes[static_cast<size_t> (l)]);
+        processor.setPattern (p);
+        return;
+    }
+    dsp::Pattern::Lane lane;
+    if (! m["lane"].isVoid() && laneFromVar (m["steps"], lane))
+        processor.setLane (static_cast<int> (m["lane"]), lane);
+}
+
+void PluginEditor::handleAction (const juce::var& m)
+{
+    const auto name = m["name"].toString();
+    auto& pm = processor.getPresets();
+    const int idx = m["preset"].isVoid() ? processor.getPresetIndex() : static_cast<int> (m["preset"]);
+    auto refreshAll = [this] { sendPresetList(); sendFullState(); sendPattern(); };
+
+    if (name == "load") { if (processor.loadPreset (idx)) { sendFullState(); sendPattern(); sendPresetIndex(); } return; }
+    if (name == "save" || name == "saveAs")
+    {
+        const int target = name == "save" ? idx : -1;
+        if (processor.saveCurrentPreset (target, m["label"].toString()) >= 0) sendPresetList();
+        else send (obj ({ { "type", "toast" }, { "text", "NEMA SLOBODNIH USER SLOTOVA" } }));
+        return;
+    }
+    if (name == "rename") { if (pm.rename (idx, m["label"].toString().toUpperCase())) sendPresetList(); return; }
+    if (name == "delete") { if (pm.remove (idx)) sendPresetList(); return; }
+    if (name == "duplicate")
+    {
+        if (const auto d = pm.load (idx))
+        {
+            const int slot = pm.firstEmptyUserSlot();
+            auto copy = *d;
+            copy.name = d->name + " COPY";
+            if (slot >= 0 && pm.save (slot, copy)) sendPresetList();
+        }
+        return;
+    }
+    if (name == "fav") { pm.setFavourite (idx, static_cast<bool> (m["fav"])); return; }
+    if (name == "export" || name == "import")
+    {
+        const bool exp = name == "export";
+        chooser = std::make_unique<juce::FileChooser> (exp ? "Export preset" : "Import preset",
+                                                       pm.userFolder().getChildFile (exp ? pm.nameOf (idx) + ".mfpreset" : juce::String()), "*.mfpreset");
+        const auto chooserFlags = juce::FileBrowserComponent::canSelectFiles | (exp ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
+                                                                            : juce::FileBrowserComponent::openMode);
+        chooser->launchAsync (chooserFlags, [this, exp, idx] (const juce::FileChooser& fc) {
+            const auto f = fc.getResult();
+            if (f == juce::File()) return;
+            auto& p = processor.getPresets();
+            if (exp) p.exportTo (idx, f);
+            else if (p.importFrom (f) >= 0) sendPresetList();
+        });
+        return;
+    }
+    if (name == "audition") { processor.requestAudition (juce::jlimit (0, 7, static_cast<int> (m["lane"]))); return; }
+    if (name == "savePattern")
+    {
+        handleSeq (obj ({ { "lanes", m["data"] } }));
+        send (obj ({ { "type", "toast" }, { "text", "PATTERN SAČUVAN U PROJEKAT" } }));
+        return;
+    }
+    if (name == "clearMidiMap") { processor.clearMidiMap(); send (obj ({ { "type", "toast" }, { "text", "MIDI MAPA OBRISANA" } })); return; }
+    if (name == "init") { processor.applyPreset (processor.getPresets().load (0).value_or (app::PresetData {})); refreshAll(); return; }
+    // saveDrum / editMacroMap: nisu implementirani u v1 (vidi docs/FINAL.md)
+    send (obj ({ { "type", "toast" }, { "text", "FUNKCIJA NIJE DOSTUPNA U V1" } }));
 }
 
 void PluginEditor::handleMessage (const juce::var& m)
 {
     const auto type = m["type"].toString();
 
-    if (type == "ready") { uiReady = true; sendFullState(); return; }
+    if (type == "ready") { uiReady = true; sendPresetList(); sendFullState(); sendPattern(); return; }
+    if (type == "seq") { handleSeq (m); return; }
+    if (type == "action") { handleAction (m); return; }
 
     if (type == "param")
     {
         const auto id = m["id"].toString();
         const float value = static_cast<float> (static_cast<double> (m["value"]));
+        if (id == "preset.index")
+        {
+            if (processor.loadPreset (juce::roundToInt (value))) { sendFullState(); sendPattern(); }
+            return;
+        }
+        if (id == "preset.ab") { processor.toggleAB(); sendFullState(); sendPattern(); return; }
+        if (id == "midi.learn") { processor.setLearnEnabled (value > 0.5f); return; }
+        if (id.startsWith ("preset.")) return;   // bank / favOnly: samo filter liste u GUI-ju
         if (auto* p = processor.getApvts().getParameter (id))
         {
             const bool implicitGesture = activeGestures.count (id) == 0;   // klik na taster nema gesture
@@ -151,6 +304,7 @@ void PluginEditor::handleMessage (const juce::var& m)
     if (type == "gesture")
     {
         const auto id = m["id"].toString();
+        if (static_cast<bool> (m["begin"])) processor.armLearn (id);
         if (auto* p = processor.getApvts().getParameter (id))
         {
             if (static_cast<bool> (m["begin"])) { if (activeGestures.insert (id).second) p->beginChangeGesture(); }
@@ -187,8 +341,20 @@ void PluginEditor::timerCallback()
     if (changed != nullptr)
         send (obj ({ { "type", "state" }, { "values", juce::var (changed.get()) } }));
 
-    send (obj ({ { "type", "meter" }, { "l", peakToMeter (processor.getPeakL()) }, { "r", peakToMeter (processor.getPeakR()) } }));
-    send (obj ({ { "type", "cpu" }, { "cpu", processor.getCpuLoad() }, { "voices", processor.getActiveVoices() }, { "ram", 0 } }));
+    const auto st = processor.getStatus();
+    send (obj ({ { "type", "meter" }, { "l", peakToMeter (st.peakL) }, { "r", peakToMeter (st.peakR) },
+                 { "fb", juce::jlimit (0.0f, 1.05f, st.fb) }, { "gr", juce::jlimit (0.0f, 1.0f, -st.gr / 24.0f) } }));
+    if (st.step != lastStep) { lastStep = st.step; send (obj ({ { "type", "transport" }, { "step", st.running ? st.step : -1 } })); }
+    if (st.state != lastState) { lastState = st.state; send (obj ({ { "type", "engine" }, { "state", st.state } })); }
+    if ((++tick & 1) == 0 && processor.readScope (scope))   // 15 Hz
+    {
+        juce::Array<juce::var> data;
+        data.ensureStorageAllocated (static_cast<int> (scope.size()));
+        for (float v : scope) data.add (juce::jlimit (-1.0f, 1.0f, v));
+        send (obj ({ { "type", "scope" }, { "data", juce::var (data) } }));
+    }
+    if (tick % 15 == 0)
+        send (obj ({ { "type", "cpu" }, { "cpu", processor.getCpuLoad() }, { "voices", st.voices }, { "ram", 0 } }));
 }
 } // namespace mf
 

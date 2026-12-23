@@ -39,7 +39,6 @@ private:
     std::array<DelayLine, 2> dly;
     std::array<OnePole, 2> dlyLp, dlyHp;
     double dlyMod = 0;
-    float dlyTime = 0;
     // reverb
     static constexpr int kLines = 8;
     std::array<DelayLine, kLines> fdn;
