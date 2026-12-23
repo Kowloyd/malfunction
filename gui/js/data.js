@@ -32,9 +32,10 @@
      ------------------------------------------------------------------ */
   MF.FX_REGISTRY = [
     { id: 'none', name: '— EMPTY —', params: [], ok: true, status: 'SLOT SLOBODAN' },
-    { id: 'chestitka', name: 'CHESTITKA!', params: ['PARAM 1', 'PARAM 2', 'PARAM 3', 'PARAM 4', 'PARAM 5'], ok: false, status: 'ČEKA DSP IZVOR' },
-    { id: 'prostor', name: 'PROSTOR?', params: ['PARAM 1', 'PARAM 2', 'PARAM 3', 'PARAM 4', 'PARAM 5'], ok: false, status: 'ČEKA DSP IZVOR' },
-    { id: 'future', name: 'FUTURE MODULE', params: ['PARAM 1', 'PARAM 2', 'PARAM 3'], ok: false, status: 'REZERVISANO' }
+    { id: 'chestitka', name: 'CHESTITKA!', ok: true, status: 'ORIGINALNI DSP · v1.4.0',
+      params: ['DELAY', 'GRAIN', 'DENS', 'PITCH', 'MOD', 'FDBK', 'TONE', 'SPREAD', 'MODE', 'QUANT', 'FB TYPE', 'FREEZE'] },
+    { id: 'prostor', name: 'PROSTOR?', ok: true, status: 'ORIGINALNI DSP · v1.1',
+      params: ['MODE', 'DECAY', 'PRE', 'HI', 'LO', 'MOD', 'RATE', 'DELAY', 'FDBK', 'BAL', 'DYN', 'INF'] }
   ];
   Bridge.on('fxRegistry', m => { /* host može poslati pravi opis modula: {items:[{id,name,params,ok,status}]} */ MF.FX_REGISTRY.splice(0, MF.FX_REGISTRY.length, ...m.items); });
 

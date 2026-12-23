@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'source/app/params.gui.json'
 OUT_TABLE = ROOT / 'source/app/ParamTable.inc'
 OUT_IDS = ROOT / 'source/app/ParamIds.h'
+OUT_INDEX = ROOT / 'source/dsp/params/ParamIndex.h'
 FX_SLOTS, FX_PARAMS = 8, 12
 
 UI_ONLY = [r'^preset\.', r'^main\.timebase$', r'^rhy\.lane$', r'^seq\.page$', r'^seq\.edit$', r'^lfo\.sel$', r'^env\.sel$',
@@ -66,8 +67,10 @@ def build():
         sc = scope(p['id'])
         if sc == 'UiOnly': continue
         params.append(dict(p, scope=sc))
+    have = {p['id'] for p in params}
     for n in range(FX_SLOTS):
         for k in range(FX_PARAMS):
+            if f'fx.{n}.p{k}' in have: continue
             params.append(dict(id=f'fx.{n}.p{k}', min=0, max=1, def_=.5, step=0, unit='%', skew='lin', bool=False, choices=None, scope='Automate'))
     rows, ids = [], []
     for p in sorted(params, key=lambda q: q['id']):
@@ -84,13 +87,22 @@ def build():
     def cname(i): return re.sub(r'[^A-Za-z0-9]', '_', i)
     idh = (hdr + '#pragma once\n\nnamespace mf::pid\n{\n' + ''.join(f'    inline constexpr const char* {cname(i)} = "{i}";\n' for i in ids)
            + f'    inline constexpr int count = {len(ids)};\n    inline constexpr int automatableCount = {n_auto};\n}} // namespace mf::pid\n')
-    return table, idh, len(params), n_auto
+    metas = []
+    for p in sorted(params, key=lambda q: q['id']):
+        dflt = p.get('def', p.get('def_', 0))
+        metas.append(f'        {{ {num(p["min"])}, {num(p["max"])}, {num(dflt)}, {"true" if p["skew"] == "log" else "false"} }}, // {p["id"]}')
+    idx = (hdr + '// Indeksi parametara za mf_dsp (bez JUCE-a). Redoslijed = ParamTable.inc.\n#pragma once\n\nnamespace mf::dsp::pi\n{\n'
+           'enum Id : int\n{\n' + ''.join(f'    {cname(i)},\n' for i in ids) + '    kCount\n};\n\n'
+           'struct Meta { float min, max, def; bool log; };\n\n'
+           'inline constexpr Meta meta[kCount] = {\n' + '\n'.join(metas) + '\n};\n} // namespace mf::dsp::pi\n')
+    return table, idh, idx, len(params), n_auto
 
 if __name__ == '__main__':
-    table, idh, total, auto = build()
+    table, idh, idx, total, auto = build()
     if '--check' in sys.argv:
-        ok = OUT_TABLE.exists() and OUT_TABLE.read_text(encoding='utf-8') == table and OUT_IDS.exists() and OUT_IDS.read_text(encoding='utf-8') == idh
+        ok = all(f.exists() and f.read_text(encoding='utf-8') == t for f, t in ((OUT_TABLE, table), (OUT_IDS, idh), (OUT_INDEX, idx)))
         print('param tabela ažurna' if ok else 'param tabela NIJE ažurna — pokreni tools/gen_params.py')
         sys.exit(0 if ok else 1)
     OUT_TABLE.write_text(table, encoding='utf-8'); OUT_IDS.write_text(idh, encoding='utf-8')
+    OUT_INDEX.parent.mkdir(parents=True, exist_ok=True); OUT_INDEX.write_text(idx, encoding='utf-8')
     print(f'{total} parametara ({auto} automatizovanih) → {OUT_TABLE.name}, {OUT_IDS.name}')

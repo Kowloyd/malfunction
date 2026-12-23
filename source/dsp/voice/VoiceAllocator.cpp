@@ -51,7 +51,7 @@ int VoiceAllocator::pickVoice (const bool* taken) const noexcept
 {
     // 1) slobodan  2) najstariji u release-u  3) najstariji držani
     int best = -1;
-    for (int pass = 0; pass < 3 && best < 0; ++pass)
+    for (int pass = 0; pass < (stealing ? 3 : 1) && best < 0; ++pass)
     {
         std::uint64_t bestAge = ~std::uint64_t { 0 };
         for (int v = 0; v < maxVoices; ++v)

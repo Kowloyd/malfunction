@@ -16,7 +16,9 @@ JS = """MF.Params.list().map(d => ({id: d.id, min: d.min, max: d.max, def: d.def
 
 async def main(out):
     async with async_playwright() as p:
-        browser = await p.chromium.launch(args=['--no-sandbox'])
+        import os
+        exe = os.environ.get('MF_CHROME')
+        browser = await p.chromium.launch(args=['--no-sandbox'], **({'executable_path': exe} if exe else {}))
         page = await browser.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))

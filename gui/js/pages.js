@@ -487,10 +487,10 @@
       const id = p => `fx.${i}.${p}`;
       const status = el('div', 'lbl small', { style: { textAlign: 'left', marginTop: '5px' } });
       const knobHost = row([], { style: { gap: '4px', justifyContent: 'flex-start' } });
-      const knobSets = FX.map((fx, f) => { const r = row(fx.params.map((pn, k) => K(id(`${fx.id}.${k}`), { label: pn, size: 26, noVal: true, param: { def: .5, unit: '%' } })), { style: { gap: '4px', display: 'none' } }); knobHost.append(r); return r; });
+      const knobSets = FX.map((fx, f) => { const r = row(fx.params.map((pn, k) => K(id(`p${k}`), { label: pn, size: 20, noVal: true, cls: 'tiny', param: { def: .5, unit: '%' } })), { style: { gap: '4px', display: 'none' } }); knobHost.append(r); return r; });
       const sel = C.Select(id('type'), FX.map(f => f.name), { w: 150, def: i === 0 ? 1 : i === 1 ? 2 : 0 });
       const slot = el('div', 'fxslot', null, [el('div', 'no', { text: i + 1 }), col([sel, status], { style: { gap: '0' } }), knobHost,
-        row([K(id('mix'), { label: 'MIX', size: 26, red: true, noVal: true, param: { def: 1, unit: '%' } }), col([C.Push(id('bypass'), 'BYPASS', { color: 'red' }), C.Seg(id('route'), ['SER', 'PAR'], { w: 24, led: false })], { style: { gap: '6px', alignItems: 'flex-end' } })], { cls: 'center', style: { gap: '10px' } })]);
+        row([K(id('mix'), { label: 'MIX', size: 26, red: true, noVal: true, param: { def: .35, unit: '%' } }), col([C.Push(id('bypass'), 'BYPASS', { color: 'red' }), C.Seg(id('route'), ['SER', 'PAR'], { w: 24, led: false })], { style: { gap: '6px', alignItems: 'flex-end' } })], { cls: 'center', style: { gap: '10px' } })]);
       const upd = () => { const t = P.get(id('type')); knobSets.forEach((r, f) => r.style.display = f === t ? 'flex' : 'none'); status.textContent = FX[t].status; slot.classList.toggle('bypassed', !!P.get(id('bypass')) || t === 0); };
       P.on(id('type'), upd); P.on(id('bypass'), upd); upd();
       slots.append(slot);
@@ -502,7 +502,7 @@
         row([K('fx.in', { label: 'INPUT', size: 32, param: { min: -24, max: 12, def: 0, unit: 'dB' } }), K('fx.out', { label: 'OUTPUT', size: 32, param: { min: -24, max: 12, def: 0, unit: 'dB' } }), K('fx.dry', { label: 'DRY/WET', size: 32, red: true, param: { def: 1, unit: '%' } })], { style: { justifyContent: 'space-between', marginTop: '10px' } })]),
       Mod('DSP MODULE REGISTRY', 'F10', [el('div', 'lcd', { style: { fontSize: '10px', lineHeight: '16px', whiteSpace: 'normal' }, html:
         FX.map(f => `<span style="color:${f.ok ? 'var(--phosphor)' : 'var(--led-amber)'}">${f.ok ? '■' : '□'}</span> ${f.name} <span class="dim">· ${f.status}</span>`).join('<br>') +
-          '<br><br><span class="dim">Ugovor modula (C++):<br>prepare() · process() · reset()<br>getParams() → id, ime, opseg<br>getState() / setState()<br><br>Imena parametara CHESTITKA! i PROSTOR? dolaze iz njihovog izvornog koda — ovdje nisu izmišljena.</span>' }),
+          '<br><br><span class="dim">Ugovor modula (C++):<br>prepare() · process() · reset()<br>getParams() → id, ime, opseg<br>getState() / setState()<br><br>CHESTITKA! (Kowloyd/chestitka) i PROSTOR? (Kowloyd/prostor) su ugrađeni neizmijenjeni; parametri su njihovi originalni.</span>' }),
         el('div', 'lbl small', { text: 'IZVOR: MF.FX_REGISTRY ↔ C++ FxModule', style: { marginTop: '8px' } })], { style: { flex: 1 }, dark: true })
     ], { style: { gap: '12px' } });
     page.append(Mod('MASTER EFFECTS RACK · 8 SLOTS', 'F1', [slots], { tag: 'SERIAL / PARALLEL / SEND' }), side);

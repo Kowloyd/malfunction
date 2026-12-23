@@ -38,6 +38,8 @@ public:
     int allNotesOff (std::span<VoiceCommand> out) noexcept;
 
     void setLegato (bool on) noexcept { legato = on; }
+    /** false = kad su svi glasovi zauzeti, nova nota se ignoriše (voice.steal). */
+    void setStealing (bool on) noexcept { stealing = on; }
 
     /** Glas javlja da mu je envelope završio (tišina). */
     void voiceFinished (int voice) noexcept;
@@ -74,7 +76,7 @@ private:
 
     VoiceMode mode = VoiceMode::Poly;
     int maxVoices = 16, unison = 1;
-    bool sustainDown = false, legato = false;
+    bool sustainDown = false, legato = false, stealing = true;
     std::uint64_t counter = 0;
 };
 } // namespace mf::dsp

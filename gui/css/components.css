@@ -393,3 +393,5 @@ body {
 body.hosted { overflow: hidden; background: #0c0d0e; }
 body.hosted #stage.centered { margin-top: 0; }
 body.hosted #rack { filter: none; }
+.knob.tiny { min-width: 40px; }
+.knob.tiny .lbl.small { font-size: 7.5px; letter-spacing: .6px; }

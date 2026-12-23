@@ -27,7 +27,7 @@
   C.Knob = function Knob(id, o = {}) {
     const d = P.def(id, o.param || {});
     const s = o.size || 40, W = s + 20, c = W / 2;
-    const root = el('div', 'knob' + (o.red ? ' red' : '') + (o.plain ? ' plain' : ''), { style: { '--s': s + 'px' } });
+    const root = el('div', 'knob' + (o.red ? ' red' : '') + (o.plain ? ' plain' : '') + (o.cls ? ' ' + o.cls : ''), { style: { '--s': s + 'px' } });
     const well = el('div', 'well');
     const ptr = el('div', 'ptr');
     let arc;
